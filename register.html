@@ -1,1 +1,121 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>由布蹴友会 名簿登録</title>
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    body { font-family: sans-serif; background-color: #f4f7f6; margin: 0; padding: 15px; color: #333; }
+    .container { background-color: #ffffff; padding: 30px 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); max-width: 500px; margin: 0 auto; }
+    h2 { text-align: center; font-size: 24px; color: #1a365d; margin-top: 0; margin-bottom: 20px; }
+    .form-group { margin-bottom: 25px; }
+    label { display: block; font-size: 16px; font-weight: bold; margin-bottom: 10px; color: #2c3e50; }
+    input[type="text"], select, input[type="tel"] { width: 100%; padding: 15px; font-size: 16px; border: 2px solid #cbd5e0; border-radius: 8px; box-sizing: border-box; background-color: #fafafa; }
+    .year-input-group { display: flex; align-items: center; gap: 10px; }
+    .year-input-group select, .year-input-group input { flex: 1; }
+    .submit-btn { width: 100%; padding: 18px; font-size: 18px; font-weight: bold; color: white; background-color: #2b6cb0; border: none; border-radius: 8px; cursor: pointer; margin-top: 10px; }
+    .submit-btn:disabled { background-color: #a0aec0; }
+    #message { margin-top: 20px; font-size: 16px; font-weight: bold; text-align: center; }
+  </style>
+</head>
+<body>
 
+  <div class="container">
+    <h2>由布蹴友会<br>50周年記念 名簿登録</h2>
+    <p style="color: #e53e3e; font-size: 13px; text-align: center; margin-bottom: 25px;">※既に登録済みの方は内容が上書き更新されます。</p>
+    <form id="rosterForm">
+      <div class="form-group">
+        <label>お名前（フルネーム）</label>
+        <input type="text" id="fullName" placeholder="例：大分 太郎">
+      </div>
+      <div class="form-group">
+        <label>入学年</label>
+        <div class="year-input-group">
+          <select id="era">
+            <option value="昭和">昭和</option>
+            <option value="平成">平成</option>
+            <option value="令和">令和</option>
+          </select>
+          <input type="tel" id="yearNumber" placeholder="例：55">
+          <span>年</span>
+        </div>
+      </div>
+      <button type="button" class="submit-btn" id="submitBtn" onclick="submitData()">送信する</button>
+    </form>
+    <div id="message"></div>
+  </div>
+
+  <script>
+    // 名簿登録用のLIFF IDです
+    const MY_LIFF_ID = "2010848193-SjE7nXVr"; 
+    
+    // ★今はまだこのままで大丈夫です（後で書き換えます）
+    const GAS_URL = '【ここにGASの最新URLを貼り付けます】';
+
+    let currentUserId = "取得失敗"; 
+
+    window.onload = function() {
+      liff.init({ liffId: MY_LIFF_ID }).then(() => {
+        if (liff.isLoggedIn()) {
+          liff.getProfile().then(profile => {
+            currentUserId = profile.userId; 
+          });
+        }
+      }).catch(err => console.error("LIFF初期化エラー:", err));
+    };
+
+    function submitData() {
+      const btn = document.getElementById('submitBtn');
+      const msg = document.getElementById('message');
+      const name = document.getElementById('fullName').value.trim();
+      const yearNumber = document.getElementById('yearNumber').value.trim();
+
+      if(!name || !yearNumber) {
+        msg.style.color = '#e53e3e';
+        msg.innerText = '「お名前」と「入学年」を入力してください。';
+        return;
+      }
+
+      btn.innerText = '送信中...';
+      btn.disabled = true;
+      msg.innerText = '';
+
+      const payload = { 
+        fullName: name, 
+        admissionYear: document.getElementById('era').value + yearNumber + '年', 
+        userId: currentUserId 
+      };
+
+      // スマホのセキュリティを回避するFetch通信
+      fetch(GAS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify(payload)
+      })
+      .then(res => res.json())
+      .then(result => {
+        if (result.success) {
+          msg.style.color = '#38a169';
+          msg.innerHTML = '送信が完了しました！<br>この画面は閉じてください。';
+          document.getElementById('rosterForm').style.display = 'none';
+          
+          if (liff.isInClient()) {
+             liff.sendMessages([{ type: 'text', text: `【名簿登録完了】\n氏名：${name}` }])
+                 .then(() => setTimeout(() => liff.closeWindow(), 1000));
+          }
+        } else { 
+          throw new Error(result.error); 
+        }
+      })
+      .catch(error => {
+        msg.style.color = '#e53e3e';
+        msg.innerText = '通信エラーが発生しました。再度お試しください。';
+        btn.innerText = '送信する';
+        btn.disabled = false;
+        console.error("送信エラー:", error);
+      });
+    }
+  </script>
+</body>
+</html>
