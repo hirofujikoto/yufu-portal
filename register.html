@@ -50,13 +50,37 @@
     // 名簿登録用のLIFF IDです
     const MY_LIFF_ID = "2011254506-aWt9W42y"; 
     
-    // ★今はまだこのままで大丈夫です（後で書き換えます）
+    // GASのWebアプリURL
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbx0OjIEjfPrertiP0nxySgWd2B0oQgP-BBrbpnFqw1L-vgILyS3Ng5L1gVYsywXLOuX/exec';
 
     let currentUserId = "取得失敗"; 
 
     window.onload = function() {
       liff.init({ liffId: MY_LIFF_ID }).then(() => {
+        
+        // ▼▼▼ ここから追加：Webからのアクセスをブロックし、LINEへ誘導する処理 ▼▼▼
+        if (!liff.isInClient()) {
+          // 画面全体を「LINEアプリ起動案内」に書き換える
+          document.body.innerHTML = `
+            <div style="padding: 30px; text-align: center; font-family: sans-serif;">
+              <h3 style="color: #333;">名簿登録へようこそ</h3>
+              <p>確実にご案内をお届けするため、<br>LINEアプリからの登録をお願いしています。</p>
+              <p style="margin-bottom: 20px;">スマホの方は以下のボタンを押して、<br>LINEを起動してください。</p>
+              <a href="https://liff.line.me/${MY_LIFF_ID}" 
+                 style="display: inline-block; padding: 15px 30px; background-color: #06C755; color: white; text-decoration: none; border-radius: 5px; font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+                LINEアプリで開く
+              </a>
+            </div>
+          `;
+          
+          // 強制的にLINEアプリ（LIFF URL）へ自動転送する
+          window.location.href = "https://liff.line.me/" + MY_LIFF_ID;
+          
+          return; // これ以上下の処理（UID取得など）に進ませない
+        }
+        // ▲▲▲ 追加ここまで ▲▲▲
+
+        // LINEアプリ内で開かれた場合は通常通りIDを取得する
         if (liff.isLoggedIn()) {
           liff.getProfile().then(profile => {
             currentUserId = profile.userId; 
