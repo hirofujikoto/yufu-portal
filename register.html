@@ -1,3 +1,9 @@
+  【バージョン履歴】
+  2026/08/30: 
+  ・ウェブ版のみ表示される「携帯電話（任意）」入力欄を追加。
+  ・携帯番号の入力理由（事務局からのSMS連絡用）を記載。
+  ・LINE版では非表示とし、既存の画面・判定機能は一切変更せず維持。
+-->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -66,6 +72,16 @@
           <span>年</span>
         </div>
       </div>
+      
+      <!-- ★追加: 携帯電話番号の入力欄（初期状態は非表示）★ -->
+      <div class="form-group" id="phone-group" style="display: none;">
+        <label>携帯電話番号（※任意）</label>
+        <input type="tel" id="phoneNumber" placeholder="例：090-1234-5678">
+        <p style="font-size: 13px; color: #e53e3e; margin-top: 8px; margin-bottom: 0; line-height: 1.4;">
+          ※事務局からメッセージをお送りする際に必要となりますので、ご入力をお願いいたします。今後はショートメッセージでご連絡させていただきます。
+        </p>
+      </div>
+
       <button type="button" class="submit-btn" id="submitBtn" onclick="submitData()">送信する</button>
     </form>
     <div id="message"></div>
@@ -104,6 +120,9 @@
           badgeText.innerText = "【 現在のモード：Web版 】";
           badgeText.className = "badge badge-web";
 
+          // ★追加: Web版の場合は携帯電話入力欄を表示
+          document.getElementById('phone-group').style.display = 'block';
+
           if (isMobile) {
             document.getElementById('error-screen').style.display = 'block';
           } else {
@@ -130,6 +149,9 @@
         badgeText.innerText = "【 現在のモード：Web版（エラー回避）】";
         badgeText.className = "badge badge-web";
 
+        // ★追加: エラー回避でのWeb版の場合も携帯電話入力欄を表示
+        document.getElementById('phone-group').style.display = 'block';
+
         if (isMobile) {
           document.getElementById('error-screen').style.display = 'block';
         } else {
@@ -142,6 +164,8 @@
     function showWebForm() {
       document.getElementById('error-screen').style.display = 'none';
       document.getElementById('form-screen').style.display = 'block';
+      // ★追加: 手動でWeb版に切り替えた場合も携帯電話入力欄を表示
+      document.getElementById('phone-group').style.display = 'block';
     }
 
     function submitData() {
@@ -149,6 +173,9 @@
       const msg = document.getElementById('message');
       const name = document.getElementById('fullName').value.trim();
       const yearNumber = document.getElementById('yearNumber').value.trim();
+      
+      // ★追加: 携帯電話番号の値を取得（存在しない場合は空文字）
+      const phoneNumber = document.getElementById('phoneNumber') ? document.getElementById('phoneNumber').value.trim() : "";
 
       if(!name || !yearNumber) {
         msg.style.color = '#e53e3e';
@@ -163,7 +190,8 @@
       const payload = { 
         fullName: name, 
         admissionYear: document.getElementById('era').value + yearNumber + '年', 
-        userId: currentUserId 
+        userId: currentUserId,
+        phoneNumber: phoneNumber // ★追加: payloadに携帯電話番号を含める
       };
 
       fetch(GAS_URL, {
