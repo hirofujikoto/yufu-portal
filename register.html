@@ -1,70 +1,4 @@
-<!DOCTYPE html>
-<html lang="ja">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>由布蹴友会 名簿登録</title>
-  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-  <style>
-    body { font-family: sans-serif; background-color: #f4f7f6; margin: 0; padding: 15px; color: #333; }
-    .container { background-color: #ffffff; padding: 30px 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); max-width: 500px; margin: 0 auto; }
-    h2 { text-align: center; font-size: 24px; color: #1a365d; margin-top: 0; margin-bottom: 20px; }
-    .form-group { margin-bottom: 25px; }
-    label { display: block; font-size: 16px; font-weight: bold; margin-bottom: 10px; color: #2c3e50; }
-    input[type="text"], select, input[type="tel"] { width: 100%; padding: 15px; font-size: 16px; border: 2px solid #cbd5e0; border-radius: 8px; box-sizing: border-box; background-color: #fafafa; }
-    .year-input-group { display: flex; align-items: center; gap: 10px; }
-    .year-input-group select, .year-input-group input { flex: 1; }
-    .submit-btn { width: 100%; padding: 18px; font-size: 18px; font-weight: bold; color: white; background-color: #2b6cb0; border: none; border-radius: 8px; cursor: pointer; margin-top: 10px; }
-    .submit-btn:disabled { background-color: #a0aec0; }
-    #message { margin-top: 20px; font-size: 16px; font-weight: bold; text-align: center; }
-    
-    /* LINE案内画面用のスタイル */
-    #error-screen { text-align: center; }
-    .line-btn { display: inline-block; padding: 15px 30px; background-color: #06C755; color: white; text-decoration: none; border-radius: 5px; font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-top: 20px; }
-  </style>
-</head>
-<body>
-
-  <!-- ⓪ 読み込み中画面（真っ白防止） -->
-  <div id="loading-screen" style="text-align: center; padding: 50px; font-weight: bold; color: #666;">
-    読み込み中...
-  </div>
-
-  <!-- ① 通常の入力フォーム（初期状態は display: none で隠す） -->
-  <div class="container" id="form-screen" style="display: none;">
-    <h2>由布蹴友会<br>50周年記念 名簿登録</h2>
-    <p style="color: #e53e3e; font-size: 13px; text-align: center; margin-bottom: 25px;">※既に登録済みの方は内容が上書き更新されます。</p>
-    <form id="rosterForm">
-      <div class="form-group">
-        <label>お名前（フルネーム）</label>
-        <input type="text" id="fullName" placeholder="例：大分 太郎">
-      </div>
-      <div class="form-group">
-        <label>入学年</label>
-        <div class="year-input-group">
-          <select id="era">
-            <option value="昭和">昭和</option>
-            <option value="平成">平成</option>
-            <option value="令和">令和</option>
-          </select>
-          <input type="tel" id="yearNumber" placeholder="例：55">
-          <span>年</span>
-        </div>
-      </div>
-      <button type="button" class="submit-btn" id="submitBtn" onclick="submitData()">送信する</button>
-    </form>
-    <div id="message"></div>
-  </div>
-
-  <!-- ② LINE誘導用の案内画面（初期状態は display: none で隠す） -->
-  <div class="container" id="error-screen" style="display: none;">
-    <h3 style="color: #333;">名簿登録へようこそ</h3>
-    <p>確実にご案内をお届けするため、<br>LINEアプリからの登録をお願いしています。</p>
-    <p>スマホの方は以下のボタンを押して、<br>LINEを起動してください。</p>
-    <a href="https://liff.line.me/2011254506-aWt9W42y" class="line-btn">LINEアプリで開く</a>
-  </div>
-
-  <script>
+<script>
     const MY_LIFF_ID = "2011254506-aWt9W42y"; 
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbx0OjIEjfPrertiP0nxySgWd2B0oQgP-BBrbpnFqw1L-vgILyS3Ng5L1gVYsywXLOuX/exec';
     let currentUserId = "取得失敗"; 
@@ -80,13 +14,8 @@
         if (!liff.isInClient()) {
           // --- LINE外（Webブラウザ）から開いた場合 ---
           if (isMobile) {
-            // 【スマホの場合】LINEへ誘導
+            // 【スマホの場合】案内画面を表示し、ユーザー自身にボタンを押させる（自動転送はしない）
             document.getElementById('error-screen').style.display = 'block';
-            
-            if (!sessionStorage.getItem('redirectAttempted')) {
-              sessionStorage.setItem('redirectAttempted', 'true');
-              window.location.href = "https://liff.line.me/" + MY_LIFF_ID;
-            }
           } else {
             // 【パソコンの場合】従来の入力フォームを表示
             document.getElementById('form-screen').style.display = 'block';
@@ -166,5 +95,3 @@
       });
     }
   </script>
-</body>
-</html>
