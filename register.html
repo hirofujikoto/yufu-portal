@@ -19,13 +19,13 @@
     #message { margin-top: 20px; font-size: 16px; font-weight: bold; text-align: center; }
     
     /* LINE案内画面用のスタイル */
-    #error-screen { display: none; text-align: center; }
+    #error-screen { text-align: center; }
     .line-btn { display: inline-block; padding: 15px 30px; background-color: #06C755; color: white; text-decoration: none; border-radius: 5px; font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-top: 20px; }
   </style>
 </head>
 <body>
 
-  <!-- ① 通常の入力フォーム（初期状態は非表示） -->
+  <!-- ① 通常の入力フォーム（初期状態は display: none で隠す） -->
   <div class="container" id="form-screen" style="display: none;">
     <h2>由布蹴友会<br>50周年記念 名簿登録</h2>
     <p style="color: #e53e3e; font-size: 13px; text-align: center; margin-bottom: 25px;">※既に登録済みの方は内容が上書き更新されます。</p>
@@ -51,8 +51,8 @@
     <div id="message"></div>
   </div>
 
-  <!-- ② LINE誘導用の案内画面（初期状態は非表示） -->
-  <div class="container" id="error-screen">
+  <!-- ② LINE誘導用の案内画面（初期状態は display: none で隠す） -->
+  <div class="container" id="error-screen" style="display: none;">
     <h3 style="color: #333;">名簿登録へようこそ</h3>
     <p>確実にご案内をお届けするため、<br>LINEアプリからの登録をお願いしています。</p>
     <p>スマホの方は以下のボタンを押して、<br>LINEを起動してください。</p>
@@ -68,30 +68,31 @@
       liff.init({ liffId: MY_LIFF_ID }).then(() => {
         
         if (!liff.isInClient()) {
-          // --- LINE外（Webブラウザ）から開いた場合の処理 ---
-          document.getElementById('error-screen').style.display = 'block'; // 案内画面を表示
-          document.getElementById('form-screen').style.display = 'none';   // フォームを隠す
-          
+          // --- LINE外（Webブラウザ）から開いた場合 ---
+          // 端末がスマホかパソコンかを判定
           const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
           
           if (isMobile) {
-            // スマホなら1回だけLINEへ自動転送（無限ループ防止）
+            // 【スマホの場合】LINEへ誘導
+            document.getElementById('error-screen').style.display = 'block';
+            
             if (!sessionStorage.getItem('redirectAttempted')) {
               sessionStorage.setItem('redirectAttempted', 'true');
               window.location.href = "https://liff.line.me/" + MY_LIFF_ID;
             }
+          } else {
+            // 【パソコンの場合】従来の入力フォームをそのまま表示
+            document.getElementById('form-screen').style.display = 'block';
           }
-          return; // ここで処理を終了（UID取得には進まない）
-        }
-
-        // --- LINEアプリ内から開いた場合の処理 ---
-        document.getElementById('error-screen').style.display = 'none';  // 案内画面を隠す
-        document.getElementById('form-screen').style.display = 'block';  // フォームを表示
-
-        if (liff.isLoggedIn()) {
-          liff.getProfile().then(profile => {
-            currentUserId = profile.userId; 
-          });
+        } else {
+          // --- LINEアプリ内から開いた場合 ---
+          document.getElementById('form-screen').style.display = 'block';
+          
+          if (liff.isLoggedIn()) {
+            liff.getProfile().then(profile => {
+              currentUserId = profile.userId; 
+            });
+          }
         }
       }).catch(err => console.error("LIFF初期化エラー:", err));
     };
