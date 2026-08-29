@@ -18,16 +18,31 @@
     .submit-btn:disabled { background-color: #a0aec0; }
     #message { margin-top: 20px; font-size: 16px; font-weight: bold; text-align: center; }
     
+    /* モード表示バッジのスタイル */
+    #mode-badge { text-align: center; margin-bottom: 15px; }
+    .badge { display: inline-block; padding: 5px 15px; border-radius: 20px; font-size: 12px; font-weight: bold; color: white; }
+    .badge-line { background-color: #06C755; }
+    .badge-web { background-color: #718096; }
+
     /* LINE案内画面用のスタイル */
     #error-screen { text-align: center; }
     .line-btn { display: inline-block; padding: 15px 30px; background-color: #06C755; color: white; text-decoration: none; border-radius: 5px; font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-top: 20px; }
+    
+    /* Web版へ切り替えるリンクのスタイル */
+    .fallback-link { margin-top: 35px; font-size: 13px; color: #666; border-top: 1px solid #eee; padding-top: 20px; }
+    .fallback-link a { color: #2b6cb0; text-decoration: underline; cursor: pointer; font-weight: bold; }
   </style>
 </head>
 <body>
 
   <!-- ⓪ 読み込み中画面 -->
   <div id="loading-screen" style="text-align: center; padding: 50px; font-weight: bold; color: #666;">
-    読み込み中...
+    システムを準備中...
+  </div>
+
+  <!-- ★ 現在のモード表示（最初は隠しておく） ★ -->
+  <div id="mode-badge" style="display: none;">
+    <span id="badge-text" class="badge">判定中</span>
   </div>
 
   <!-- ① 通常の入力フォーム（初期状態は display: none で隠す） -->
@@ -59,9 +74,15 @@
   <!-- ② LINE誘導用の案内画面（初期状態は display: none で隠す） -->
   <div class="container" id="error-screen" style="display: none;">
     <h3 style="color: #333;">名簿登録へようこそ</h3>
-    <p>確実にご案内をお届けするため、<br>LINEアプリからの登録をお願いしています。</p>
+    <p>確実にご案内をお届けするため、<br>LINEアプリからの登録を推奨しています。</p>
     <p>スマホの方は以下のボタンを押して、<br>LINEを起動してください。</p>
     <a href="https://liff.line.me/2011254506-aWt9W42y" class="line-btn">LINEアプリで開く</a>
+
+    <!-- ★ LINEがない人向けのWebフォーム切り替えボタン ★ -->
+    <div class="fallback-link">
+      <p>LINEアプリをお持ちでない方、またはエラーになる場合は<br>
+      <a onclick="showWebForm()">▶こちらのWeb版から直接ご登録ください</a></p>
+    </div>
   </div>
 
   <script>
@@ -70,24 +91,29 @@
     let currentUserId = "取得失敗"; 
 
     window.onload = function() {
-      // 端末判定
       const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+      const badgeContainer = document.getElementById('mode-badge');
+      const badgeText = document.getElementById('badge-text');
 
       liff.init({ liffId: MY_LIFF_ID }).then(() => {
-        // 通信成功：読み込み画面を消す
         document.getElementById('loading-screen').style.display = 'none';
+        badgeContainer.style.display = 'block';
         
         if (!liff.isInClient()) {
-          // --- LINE外（Webブラウザ）から開いた場合 ---
+          // --- Web版モード ---
+          badgeText.innerText = "【 現在のモード：Web版 】";
+          badgeText.className = "badge badge-web";
+
           if (isMobile) {
-            // 【スマホの場合】案内画面を表示し、ユーザー自身にボタンを押させる（自動転送はしない）
             document.getElementById('error-screen').style.display = 'block';
           } else {
-            // 【パソコンの場合】従来の入力フォームを表示
             document.getElementById('form-screen').style.display = 'block';
           }
         } else {
-          // --- LINEアプリ内から開いた場合 ---
+          // --- LINE版モード ---
+          badgeText.innerText = "【 現在のモード：LINE版 】";
+          badgeText.className = "badge badge-line";
+          
           document.getElementById('form-screen').style.display = 'block';
           
           if (liff.isLoggedIn()) {
@@ -97,10 +123,13 @@
           }
         }
       }).catch(err => {
-        // ★セーフティネット：ブラウザのセキュリティ等で通信エラーになった場合★
         console.error("LIFF初期化エラー:", err);
         document.getElementById('loading-screen').style.display = 'none';
         
+        badgeContainer.style.display = 'block';
+        badgeText.innerText = "【 現在のモード：Web版（エラー回避）】";
+        badgeText.className = "badge badge-web";
+
         if (isMobile) {
           document.getElementById('error-screen').style.display = 'block';
         } else {
@@ -108,6 +137,12 @@
         }
       });
     };
+
+    // ユーザーが手動でWeb版フォームに切り替えるための関数
+    function showWebForm() {
+      document.getElementById('error-screen').style.display = 'none';
+      document.getElementById('form-screen').style.display = 'block';
+    }
 
     function submitData() {
       const btn = document.getElementById('submitBtn');
