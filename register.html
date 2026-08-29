@@ -25,6 +25,11 @@
 </head>
 <body>
 
+  <!-- ⓪ 読み込み中画面（真っ白防止） -->
+  <div id="loading-screen" style="text-align: center; padding: 50px; font-weight: bold; color: #666;">
+    読み込み中...
+  </div>
+
   <!-- ① 通常の入力フォーム（初期状態は display: none で隠す） -->
   <div class="container" id="form-screen" style="display: none;">
     <h2>由布蹴友会<br>50周年記念 名簿登録</h2>
@@ -65,13 +70,15 @@
     let currentUserId = "取得失敗"; 
 
     window.onload = function() {
+      // 端末判定
+      const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
       liff.init({ liffId: MY_LIFF_ID }).then(() => {
+        // 通信成功：読み込み画面を消す
+        document.getElementById('loading-screen').style.display = 'none';
         
         if (!liff.isInClient()) {
           // --- LINE外（Webブラウザ）から開いた場合 ---
-          // 端末がスマホかパソコンかを判定
-          const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-          
           if (isMobile) {
             // 【スマホの場合】LINEへ誘導
             document.getElementById('error-screen').style.display = 'block';
@@ -81,7 +88,7 @@
               window.location.href = "https://liff.line.me/" + MY_LIFF_ID;
             }
           } else {
-            // 【パソコンの場合】従来の入力フォームをそのまま表示
+            // 【パソコンの場合】従来の入力フォームを表示
             document.getElementById('form-screen').style.display = 'block';
           }
         } else {
@@ -94,7 +101,18 @@
             });
           }
         }
-      }).catch(err => console.error("LIFF初期化エラー:", err));
+      }).catch(err => {
+        // ★セーフティネット：ブラウザのセキュリティ等で通信エラーになった場合★
+        console.error("LIFF初期化エラー:", err);
+        document.getElementById('loading-screen').style.display = 'none';
+        
+        // エラーになっても画面を真っ白にせず、強制的に画面を出す
+        if (isMobile) {
+          document.getElementById('error-screen').style.display = 'block';
+        } else {
+          document.getElementById('form-screen').style.display = 'block';
+        }
+      });
     };
 
     function submitData() {
