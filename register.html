@@ -1,4 +1,4 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
@@ -11,6 +11,7 @@
     h2 { text-align: center; font-size: 24px; color: #1a365d; margin-top: 0; margin-bottom: 20px; }
     .form-group { margin-bottom: 25px; }
     label { display: block; font-size: 16px; font-weight: bold; margin-bottom: 10px; color: #2c3e50; }
+    
     input[type="text"], select, input[type="tel"] { width: 100%; padding: 15px; font-size: 16px; border: 2px solid #cbd5e0; border-radius: 8px; box-sizing: border-box; background-color: #fafafa; }
     .year-input-group { display: flex; align-items: center; gap: 10px; }
     .year-input-group select, .year-input-group input { flex: 1; }
@@ -69,10 +70,10 @@
       
       <!-- ★追加: 携帯電話番号の入力欄（初期状態は非表示）★ -->
       <div class="form-group" id="phone-group" style="display: none;">
-        <label>携帯電話番号（※任意）</label>
+        <label>携帯電話番号</label>
         <input type="tel" id="phoneNumber" placeholder="例：090-1234-5678">
         <p style="font-size: 13px; color: #e53e3e; margin-top: 8px; margin-bottom: 0; line-height: 1.4;">
-          ※事務局からメッセージをお送りする際に必要となりますので、ご入力をお願いいたします。今後はショートメッセージでご連絡させていただきます。
+          ※事務局からのメッセージをお送りする際に必要となりますので、ご入力をお願いいたします。今後はショートメッセージでご連絡させていただきます。
         </p>
       </div>
 
@@ -96,6 +97,14 @@
   </div>
 
   <script>
+    /*
+     * 【バージョン履歴】
+     * 2026/08/30:
+     * - Web版のみに表示される「携帯電話」入力欄を追加（必須ではなく任意）。
+     * - LINE版でのアクセス時、既存データがある場合はUIDをキーに名前と入学年を自動入力する機能を実装。
+     * - HTML先頭のコメントを削除し、LINE環境でのテキスト表示バグを解消。
+     */
+    
     const MY_LIFF_ID = "2011254506-aWt9W42y"; 
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbx0OjIEjfPrertiP0nxySgWd2B0oQgP-BBrbpnFqw1L-vgILyS3Ng5L1gVYsywXLOuX/exec';
     let currentUserId = "取得失敗"; 
@@ -106,15 +115,15 @@
       const badgeText = document.getElementById('badge-text');
 
       liff.init({ liffId: MY_LIFF_ID }).then(() => {
-        document.getElementById('loading-screen').style.display = 'none';
-        badgeContainer.style.display = 'block';
         
         if (!liff.isInClient()) {
           // --- Web版モード ---
+          document.getElementById('loading-screen').style.display = 'none';
+          badgeContainer.style.display = 'block';
           badgeText.innerText = "【 現在のモード：Web版 】";
           badgeText.className = "badge badge-web";
 
-          // ★追加: Web版の場合は携帯電話入力欄を表示
+          // Web版の場合は携帯電話入力欄を表示
           document.getElementById('phone-group').style.display = 'block';
 
           if (isMobile) {
@@ -124,15 +133,46 @@
           }
         } else {
           // --- LINE版モード ---
+          badgeContainer.style.display = 'block';
           badgeText.innerText = "【 現在のモード：LINE版 】";
           badgeText.className = "badge badge-line";
-          
-          document.getElementById('form-screen').style.display = 'block';
           
           if (liff.isLoggedIn()) {
             liff.getProfile().then(profile => {
               currentUserId = profile.userId; 
+              // ★追加: 過去データがあれば取得して自動入力する処理
+              document.getElementById('loading-screen').innerText = "過去のデータを取得中...";
+              
+              fetch(GAS_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain' },
+                body: JSON.stringify({ action: "getProfile", userId: currentUserId })
+              })
+              .then(res => res.json())
+              .then(result => {
+                if(result.success) {
+                  // データがあった場合、入力欄にセットする
+                  if(result.name) document.getElementById('fullName').value = result.name;
+                  if(result.year) {
+                    // 「昭和55年」のような文字列を分解する
+                    const yearMatch = result.year.match(/(昭和|平成|令和)(\d+)年/);
+                    if(yearMatch) {
+                      document.getElementById('era').value = yearMatch[1];
+                      document.getElementById('yearNumber').value = yearMatch[2];
+                    }
+                  }
+                }
+              })
+              .catch(e => console.error("プロファイル取得エラー", e))
+              .finally(() => {
+                // 取得完了後（成功・失敗問わず）にフォームを表示
+                document.getElementById('loading-screen').style.display = 'none';
+                document.getElementById('form-screen').style.display = 'block';
+              });
             });
+          } else {
+            document.getElementById('loading-screen').style.display = 'none';
+            document.getElementById('form-screen').style.display = 'block';
           }
         }
       }).catch(err => {
@@ -143,7 +183,7 @@
         badgeText.innerText = "【 現在のモード：Web版（エラー回避）】";
         badgeText.className = "badge badge-web";
 
-        // ★追加: エラー回避でのWeb版の場合も携帯電話入力欄を表示
+        // エラー回避でのWeb版の場合も携帯電話入力欄を表示
         document.getElementById('phone-group').style.display = 'block';
 
         if (isMobile) {
@@ -158,7 +198,7 @@
     function showWebForm() {
       document.getElementById('error-screen').style.display = 'none';
       document.getElementById('form-screen').style.display = 'block';
-      // ★追加: 手動でWeb版に切り替えた場合も携帯電話入力欄を表示
+      // 手動でWeb版に切り替えた場合も携帯電話入力欄を表示
       document.getElementById('phone-group').style.display = 'block';
     }
 
@@ -168,9 +208,10 @@
       const name = document.getElementById('fullName').value.trim();
       const yearNumber = document.getElementById('yearNumber').value.trim();
       
-      // ★追加: 携帯電話番号の値を取得（存在しない場合は空文字）
+      // 携帯電話番号の値を取得（存在しない場合は空文字）
       const phoneNumber = document.getElementById('phoneNumber') ? document.getElementById('phoneNumber').value.trim() : "";
 
+      // ★絶対ルール: 必須チェックに携帯番号は含めない（任意入力の保証）
       if(!name || !yearNumber) {
         msg.style.color = '#e53e3e';
         msg.innerText = '「お名前」と「入学年」を入力してください。';
@@ -182,10 +223,11 @@
       msg.innerText = '';
 
       const payload = { 
+        action: "register", // GAS側で処理を分けるための目印
         fullName: name, 
         admissionYear: document.getElementById('era').value + yearNumber + '年', 
         userId: currentUserId,
-        phoneNumber: phoneNumber // ★追加: payloadに携帯電話番号を含める
+        phoneNumber: phoneNumber // Web版のみ値が入る
       };
 
       fetch(GAS_URL, {
