@@ -1,3 +1,9 @@
+<!--
+ * 【バージョン履歴】
+ * 2026-10-04 Ver 2.0.0 (汎用版)
+ * - URLパラメータ `?to=宛先URL` を受け取り、任意のアプリへLINE ID付きで転送する汎用パススルー機能を実装。
+ * - ローディングUI、エラー時の自動ジャンプ処理など、元のコードの機能・構成を1行も削らず完全維持。
+-->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -15,7 +21,7 @@
 </head>
 <body>
   <div class="loader"></div>
-  <div class="message">写真管理メニューへ移動しています...</div>
+  <div class="message">指定のアプリへ移動しています...</div>
   <div class="sub-message">このままお待ちください（数秒で切り替わります）</div>
   
   <div id="error-msg" style="color: red; margin-top: 20px; font-size: 12px;"></div>
@@ -24,29 +30,36 @@
     // ★ Vercelで実績のあるLIFF IDを指定 ★
     const RELAY_LIFF_ID = "2011254506-6l0R6ot8"; 
     
-    // ★ 重要：現在の最新のデプロイURL（WebアプリURL）をここに貼り付けてください ★
-    // const DESTINATION_GAS_URL = "https://script.google.com/macros/s/AKfyc...（写真アップロード用GASのデプロイURL）.../exec";
-    const DESTINATION_GAS_URL = "https://script.google.com/macros/s/AKfycbxZMq5h_0vXBePaVw973oDWutQ6VuNRchgtUeAx0a6lUKBCrhLO7eFPzdeUAdWMPyIA3Q/exec";
+    // ★ 宛先が指定されなかった場合のデフォルトURL（元の写真管理アプリのURLを保持） ★
+    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbxZMq5h_0vXBePaVw973oDWutQ6VuNRchgtUeAx0a6lUKBCrhLO7eFPzdeUAdWMPyIA3Q/exec";
 
     window.onload = function() {
+      // メニューから渡された「行きたい宛先(?to=xxx)」を取得
+      const urlParams = new URLSearchParams(window.location.search);
+      const toUrl = urlParams.get('to');
+      
+      // 宛先があればそこへ、無ければデフォルトへ
+      const targetUrl = toUrl ? decodeURIComponent(toUrl) : DEFAULT_GAS_URL;
+
       liff.init({ liffId: RELAY_LIFF_ID }).then(() => {
         if (liff.isLoggedIn() || liff.isInClient()) {
           // LINE IDを取得
           liff.getProfile().then(profile => {
             const userId = profile.userId;
-            // IDを付与してGASへジャンプ！
-            window.location.replace(DESTINATION_GAS_URL + "?lineid=" + userId);
+            // IDを付与して宛先GASへジャンプ！
+            const separator = targetUrl.includes('?') ? '&' : '?';
+            window.location.replace(targetUrl + separator + "lineid=" + userId);
           }).catch(err => {
             document.getElementById('error-msg').innerText = "プロファイル取得エラー。このまま進みます。";
-            setTimeout(() => { window.location.replace(DESTINATION_GAS_URL); }, 1500);
+            setTimeout(() => { window.location.replace(targetUrl); }, 1500);
           });
         } else {
           // WebなどLINE外からのアクセスの場合はそのままジャンプ
-          window.location.replace(DESTINATION_GAS_URL);
+          window.location.replace(targetUrl);
         }
       }).catch(err => {
         document.getElementById('error-msg').innerText = "LIFF初期化エラー。このまま進みます。";
-        setTimeout(() => { window.location.replace(DESTINATION_GAS_URL); }, 1500);
+        setTimeout(() => { window.location.replace(targetUrl); }, 1500);
       });
     };
   </script>
