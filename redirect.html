@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>名簿システムへ接続中...</title>
+  <!-- LIFF SDKの読み込み -->
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    body { font-family: sans-serif; background-color: #f3f4f6; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+    .loader-container { text-align: center; }
+    .loader { border: 4px solid #e5e7eb; border-top: 4px solid #001E55; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 0 auto 15px auto; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    .msg { color: #374151; font-weight: bold; font-size: 14px; }
+  </style>
+  <script>
+    // ==========================================
+    // ▼ 設定箇所：ご自身の環境に合わせて変更してください
+    // ==========================================
+    // 1. 既存のVercelアプリで使っているLIFF ID
+    const myLiffId = "ここに既存のLIFF_IDを入力してください";
+    
+    // 2. 今回作成したGAS名簿アプリの公開URL (exec)
+    const gasUrl = "https://script.google.com/macros/s/ここにGASのIDを入力/exec";
+    // ==========================================
+
+    window.onload = function() {
+      liff.init({ liffId: myLiffId }).then(() => {
+        if (liff.isLoggedIn()) {
+          // ログイン済みならIDを取得してGASへリダイレクト
+          liff.getProfile().then(profile => {
+            const uid = profile.userId;
+            // GASのURLの末尾に ?lineid=〇〇 をくっつけて画面遷移させる
+            window.location.replace(gasUrl + "?lineid=" + uid);
+          }).catch(err => {
+            document.getElementById("status").innerText = "プロフィール取得エラー: " + err.message;
+          });
+        } else {
+          // ログインしていなければログイン画面を表示
+          liff.login();
+        }
+      }).catch(err => {
+        document.getElementById("status").innerText = "LIFF初期化エラー: " + err.message;
+      });
+    };
+  </script>
+</head>
+<body>
+  <div class="loader-container">
+    <div class="loader"></div>
+    <div id="status" class="msg">安全に認証をおこなっています...</div>
+  </div>
+</body>
+</html>
