@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <!--
+    =========================================================================
+    ファイル名: status-relay.html（由布蹴友会50周年 状況一覧 専用LIFF中継）
+    バージョン: Ver 1.0.0
+    作成日: 2026-12-13
+    変更履歴:
+      - Ver 1.0.0 (2026-12-13): 状況一覧アプリ向けに新規作成。LIFFでuserIdを取得し
+        ?lineId= 付きでGAS Webアプリへリダイレクト。画面最下部固定の実行ログ
+        （初期非表示）および手動遷移フォールバックを搭載。
+    =========================================================================
+  -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>由布蹴友会50周年 状況一覧 中継 (Ver 1.0.0)</title>
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    :root {
+      --primary: #1b4d7e;
+      --primary-dark: #123659;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #1f2328;
+      --muted: #57606a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 12px 10px 64px 10px;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Meiryo", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    header {
+      background: var(--primary);
+      color: #ffffff;
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .ver-badge {
+      background: rgba(255, 255, 255, 0.2);
+      padding: 1px 7px;
+      border-radius: 10px;
+      font-size: 11px;
+      margin-left: 6px;
+    }
+    .card {
+      max-width: 640px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+    .status-box {
+      background: #e8f1fa;
+      border-left: 4px solid var(--primary);
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+    .sub-note {
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 12px;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    button, a.btn-link {
+      display: inline-block;
+      padding: 9px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+    .btn-secondary {
+      background: #e2e8f0;
+      color: var(--text);
+    }
+    .hidden {
+      display: none !important;
+    }
+
+    /* 画面最下部固定：実行ログ（初期値：非表示） */
+    .bottom-log-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #ffffff;
+      border-top: 2px solid #94a3b8;
+      padding: 6px 10px;
+      z-index: 20;
+      box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.08);
+    }
+    .log-panel {
+      display: none;
+      margin-top: 6px;
+    }
+    .log-panel.open {
+      display: block;
+    }
+    .log-box {
+      background: #111827;
+      color: #e5e7eb;
+      padding: 8px;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 11px;
+      max-height: 180px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <header>
+      <h1>由布蹴友会50周年 状況一覧 中継<span class="ver-badge">Ver 1.0.0</span></h1>
+    </header>
+
+    <div id="statusText" class="status-box">LINE IDを取得して状況一覧へ移動しています...</div>
+    <div id="subNote" class="sub-note">自動的に移動しない場合や外部ブラウザから開いた場合は、下のボタンから状況一覧へ進めます。</div>
+
+    <div id="actionArea" class="btn-row hidden">
+      <a id="goGasLink" class="btn-link btn-primary" href="#">状況一覧へ進む</a>
+      <button type="button" class="btn-secondary" onclick="retryRelay()">再試行</button>
+    </div>
+  </div>
+
+  <!-- 画面最下部固定：実行ログ（初期値：非表示） -->
+  <div class="bottom-log-bar">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-weight:700; font-size:13px;">実行ログ</span>
+      <button id="btnToggleLog" type="button" class="btn-secondary" style="padding:4px 10px; font-size:12px;" onclick="toggleLogPanel()">
+        ログ表示
+      </button>
+    </div>
+    <div id="logPanel" class="log-panel">
+      <div id="execLog" class="log-box"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 外部化設定（運用環境に合わせて LIFF_ID と GAS_WEBAPP_URL を設定してください）
+    // =========================================================================
+    const RELAY_CONFIG = {
+      LIFF_ID: '2010848193-vs6kv8qH',
+      GAS_WEBAPP_URL: 'https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec',
+      PARAM_KEY: 'lineId',
+      AUTO_REDIRECT_DELAY_MS: 200
+    };
+
+    function addLog(msg) {
+      const now = new Date();
+      const ts = now.toLocaleTimeString('ja-JP');
+      const box = document.getElementById('execLog');
+      box.textContent += '[' + ts + '] ' + msg + '\n';
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function maskLineId(uid) {
+      const s = String(uid || '').trim();
+      if (!s) return '(空)';
+      if (s.length <= 8) return s + '(長:' + s.length + ')';
+      return s.slice(0, 5) + '...' + s.slice(-4) + '(長:' + s.length + ')';
+    }
+
+    function toggleLogPanel() {
+      const panel = document.getElementById('logPanel');
+      const btn = document.getElementById('btnToggleLog');
+      const isOpen = panel.classList.toggle('open');
+      btn.textContent = isOpen ? 'ログ非表示' : 'ログ表示';
+    }
+
+    function buildTargetUrl(uid) {
+      const base = String(RELAY_CONFIG.GAS_WEBAPP_URL || '').trim();
+      const cleanUid = String(uid || '').trim();
+      if (!cleanUid) return base;
+      const sep = base.indexOf('?') === -1 ? '?' : '&';
+      return base + sep + encodeURIComponent(RELAY_CONFIG.PARAM_KEY) + '=' + encodeURIComponent(cleanUid);
+    }
+
+    function revealFallback(statusMsg, targetUrl) {
+      document.getElementById('statusText').textContent = statusMsg;
+      const link = document.getElementById('goGasLink');
+      link.href = targetUrl || RELAY_CONFIG.GAS_WEBAPP_URL;
+      document.getElementById('actionArea').classList.remove('hidden');
+    }
+
+    function startRelayFlow() {
+      const fallbackUrl = buildTargetUrl('');
+      document.getElementById('goGasLink').href = fallbackUrl;
+
+      addLog('中継開始 (Ver 1.0.0) / LIFF_ID=' + (RELAY_CONFIG.LIFF_ID || '(未設定)'));
+
+      if (!RELAY_CONFIG.LIFF_ID || RELAY_CONFIG.LIFF_ID.indexOf('YOUR_') === 0) {
+        addLog('設定未完了: RELAY_CONFIG.LIFF_ID を確認してください。');
+        revealFallback('LIFF IDが未設定のため、手動で状況一覧へ進んでください。', fallbackUrl);
+        return;
+      }
+
+      if (!RELAY_CONFIG.GAS_WEBAPP_URL || RELAY_CONFIG.GAS_WEBAPP_URL.indexOf('YOUR_') === 0) {
+        addLog('設定未完了: RELAY_CONFIG.GAS_WEBAPP_URL を確認してください。');
+        revealFallback('遷移先GAS URLが未設定のため、ボタンから進んでください。', '#');
+        return;
+      }
+
+      if (typeof liff === 'undefined') {
+        addLog('エラー: LIFF SDK が読み込まれていません。');
+        revealFallback('LIFF SDKの読み込みに失敗しました。下のボタンから進んでください。', fallbackUrl);
+        return;
+      }
+
+      addLog('liff.init 実行中...');
+      liff.init({ liffId: RELAY_CONFIG.LIFF_ID })
+        .then(function() {
+          const inClient = liff.isInClient();
+          const loggedIn = liff.isLoggedIn();
+          addLog('liff.init 完了: isInClient=' + inClient + ', isLoggedIn=' + loggedIn);
+
+          if (!inClient && !loggedIn) {
+            addLog('外部ブラウザかつ未ログイン状態のため、手動遷移ボタンを表示します。');
+            revealFallback('LINEアプリから開くか、下のボタンから状況一覧へ進んでください。', fallbackUrl);
+            return null;
+          }
+
+          return liff.getProfile();
+        })
+        .then(function(profile) {
+          if (!profile) return;
+          const uid = profile.userId ? String(profile.userId).trim() : '';
+          addLog('liff.getProfile 成功: userId=' + maskLineId(uid));
+
+          if (!uid) {
+            addLog('userId が空のため、パラメータなしでGASへ案内します。');
+            revealFallback('LINE IDを取得できませんでした。下のボタンから進んでください。', fallbackUrl);
+            return;
+          }
+
+          const redirectUrl = buildTargetUrl(uid);
+          addLog('GASへリダイレクト準備完了（?' + RELAY_CONFIG.PARAM_KEY + '= 付与）');
+          document.getElementById('statusText').textContent = 'LINE IDを確認しました。状況一覧へ移動しています...';
+
+          setTimeout(function() {
+            addLog('リダイレクト実行中...');
+            window.location.replace(redirectUrl);
+          }, RELAY_CONFIG.AUTO_REDIRECT_DELAY_MS);
+        })
+        .catch(function(err) {
+          const errMsg = (err && err.message) ? err.message : String(err);
+          addLog('LIFF処理エラー: ' + errMsg);
+          revealFallback('LINE IDの取得中にエラーが発生しました。下のボタンから進んでください。', fallbackUrl);
+        });
+    }
+
+    function retryRelay() {
+      document.getElementById('actionArea').classList.add('hidden');
+      document.getElementById('statusText').textContent = 'LINE IDを再取得しています...';
+      addLog('再試行を実行します。');
+      startRelayFlow();
+    }
+
+    window.addEventListener('DOMContentLoaded', function() {
+      startRelayFlow();
+      // 画面描画完了後に初期実行ログ状態を記録
+      addLog('画面描画完了（実行ログ初期状態：非表示）');
+    });
+  </script>
+</body>
+</html>
