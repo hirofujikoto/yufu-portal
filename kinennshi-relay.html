@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>50周年記念誌 起動中...</title>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      background-color: #f4f6f9;
+      color: #333;
+      text-align: center;
+      padding: 20px;
+      box-sizing: border-box;
+    }
+    .box {
+      background: #fff;
+      padding: 30px 24px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+      max-width: 360px;
+      width: 100%;
+    }
+    .msg {
+      font-size: 18px;
+      font-weight: bold;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div id="status" class="msg">50周年記念誌を開いています...<br>そのままお待ちください</div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 設定エリア（環境に合わせて書き換えてください）
+    // ==========================================
+    const CONFIG = {
+      // 名簿のline idを発行したのと同じLINEログインチャネルのLIFF ID
+      LIFF_ID: 'ここにLIFF_IDを設定',
+      // 記念誌GASアプリのデプロイURL（/exec）
+      GAS_WEBAPP_URL: 'ここにGASのデプロイURLを設定',
+      // GASへ渡すパラメータ名
+      PARAM_NAME: 'lineId'
+    };
+
+    async function main() {
+      try {
+        await liff.init({ liffId: CONFIG.LIFF_ID });
+
+        // LINEアプリ内、またはLINEログイン済みの場合はuserIdを取得して転送
+        if (liff.isInClient() || liff.isLoggedIn()) {
+          const profile = await liff.getProfile();
+          const userId = profile.userId || '';
+          const sep = CONFIG.GAS_WEBAPP_URL.includes('?') ? '&' : '?';
+          const targetUrl = `${CONFIG.GAS_WEBAPP_URL}${sep}${CONFIG.PARAM_NAME}=${encodeURIComponent(userId)}`;
+          window.location.replace(targetUrl);
+          return;
+        }
+
+        // 外部ブラウザ等でLINEセッションがない場合はそのままGASへ転送（GAS側で案内表示）
+        window.location.replace(CONFIG.GAS_WEBAPP_URL);
+      } catch (err) {
+        // 初期化失敗時もGASへ転送して案内画面を表示させる
+        window.location.replace(CONFIG.GAS_WEBAPP_URL);
+      }
+    }
+
+    main();
+  </script>
+</body>
+</html>
